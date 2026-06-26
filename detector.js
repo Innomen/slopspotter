@@ -160,13 +160,15 @@
       }
     }
 
-    // 2. dramatic cascade / rolling triad: a sentence with 3+ repeated 'the X' or 3+ parallel commas
+    // 2. dramatic cascade / rolling triad: the "the X, the Y, the Z" escalation.
+    // A plain or parenthetical enumeration ("a, b, c, d") is normal list-making, NOT a
+    // cascade, so we ignore parenthetical groups and require the repeated "the ..." parallel.
     for (const s of sents) {
-      const theRuns = (s.text.match(/\bthe \w+/gi) || []).length;
-      const commas = (s.text.match(/,/g) || []).length;
-      if ((theRuns >= 3 && commas >= 2) || commas >= 4) {
-        // require some parallel feel: short comma chunks
-        const chunks = s.text.split(",").map((c) => words(c));
+      const main = s.text.replace(/\([^)]*\)/g, " ");
+      const theRuns = (main.match(/\bthe \w+/gi) || []).length;
+      const commas = (main.match(/,/g) || []).length;
+      if (theRuns >= 3 && commas >= 2) {
+        const chunks = main.split(",").map((c) => words(c));
         const shortChunks = chunks.filter((w) => w > 0 && w <= 5).length;
         if (shortChunks >= 3) {
           found.push({

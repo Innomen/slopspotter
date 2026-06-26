@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SlopSpotter — find the AI tells in your writing</title>
+<meta name="description" content="Paste your writing. It flags the phrases and rhythms that make text read as AI-generated. Runs entirely in your browser. Your text is never uploaded." />
+<style>
+  :root{
+    --bg:#211c17; --panel:#2a241e; --ink:#ece3d4; --soft:#a99d8b;
+    --line:#3d352b; --accent:#d18a3f; --accent2:#c47e36;
+    --tell:#e8a59a; --soft-hit:#e6cf8e; --maybe:#bcd6ad;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header,main,footer{max-width:1040px;margin:0 auto;padding:0 20px}
+  header{padding-top:34px}
+  h1{font-size:1.7rem;margin:0 0 4px}
+  .tag{color:var(--soft);margin:0 0 14px}
+  .privacy{display:inline-block;background:#1f2c1c;border:1px solid #34492c;
+    color:#a9c79a;border-radius:8px;padding:6px 11px;font-size:.86rem;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--soft);margin:0 0 10px}
+  textarea{width:100%;min-height:300px;resize:vertical;border:1px solid var(--line);
+    border-radius:8px;padding:12px;font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:#1c1813;color:var(--ink)}
+  .out{min-height:300px;white-space:pre-wrap;word-wrap:break-word;
+    font:15px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+  mark{border-radius:3px;padding:0 1px;cursor:help;color:#1c140e}
+  mark.tell{background:var(--tell)} mark.soft{background:var(--soft-hit)} mark.maybe{background:var(--maybe)}
+  .summary{font-weight:600;margin:0 0 12px}
+  .clean{color:#9fc78d}
+  .findings{list-style:none;margin:14px 0 0;padding:0}
+  .findings li{border:1px solid var(--line);border-left:4px solid var(--accent2);
+    border-radius:8px;padding:10px 12px;margin-bottom:9px;background:#241f19}
+  .findings .lab{font-weight:600}
+  .findings .sev{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--soft);margin-left:6px}
+  .findings .snip{font-family:ui-monospace,monospace;background:#322b22;
+    border-radius:4px;padding:1px 5px;font-size:.85rem}
+  .findings .why{color:var(--ink);margin:5px 0 3px}
+  .findings .fix{color:var(--accent);font-size:.92rem}
+  .legend{font-size:.8rem;color:var(--soft);margin-top:10px}
+  .legend b{font-weight:600}
+  .legend .k{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:middle;margin:0 3px}
+  .kofi{margin:26px 0;text-align:center}
+  .kofi a{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;
+    padding:11px 20px;border-radius:9px;font-weight:600}
+  .kofi p{color:var(--soft);font-size:.9rem;margin:8px 0 0}
+  footer{color:var(--soft);font-size:.85rem;padding:26px 20px 50px;text-align:center;border-top:1px solid var(--line);margin-top:30px}
+  .count{color:var(--soft);font-size:.82rem;float:right;font-weight:400}
+</style>
+</head>
+<body>
+<header>
+  <h1>SlopSpotter</h1>
+  <p class="tag">Paste your writing. It flags the phrases and rhythms that make text read as machine-written, and tells you why.</p>
+  <span class="privacy">🔒 Runs entirely in your browser. Your text is never uploaded, stored, or seen by anyone.</span>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="panel">
+      <h2>Your text <span class="count" id="charcount">0 chars</span></h2>
+      <textarea id="in" placeholder="Paste or type here. Try a paragraph you suspect sounds like AI."></textarea>
+    </div>
+    <div class="panel">
+      <h2>What it found</h2>
+      <p class="summary" id="summary">Start typing on the left.</p>
+      <div class="out" id="out"></div>
+      <ul class="findings" id="findings"></ul>
+      <div class="legend">
+        <span class="k" style="background:var(--tell)"></span><b>strong tell</b>
+        <span class="k" style="background:var(--soft-hit)"></span><b>context-dependent</b>
+        <span class="k" style="background:var(--maybe)"></span><b>rhythm, check yourself</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="kofi">
+    <a id="kofi" href="https://ko-fi.com/innomen" target="_blank" rel="noopener">☕ Drop a coin in the jar</a>
+    <p>This is free and always will be. Pay nothing and use it forever. If it helped, a penny of thanks keeps the lights on.</p>
+  </div>
+</main>
+
+<footer>
+  No accounts, no tracking, and nothing you type ever leaves this page. The ruleset behind it comes from a working writer's hard-won discipline against AI clichés rather than from a model guessing at its own tells.
+</footer>
+
+<script src="detector.js"></script>
+<script>
+(function(){
+  var inp = document.getElementById('in');
+  var out = document.getElementById('out');
+  var sum = document.getElementById('summary');
+  var list = document.getElementById('findings');
+  var cc = document.getElementById('charcount');
+
+  function esc(s){return s.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+
+  function render(text){
+    cc.textContent = text.length + ' chars';
+    if(!text.trim()){ sum.textContent='Start typing on the left.'; out.innerHTML=''; list.innerHTML=''; return; }
+    var f = TellDetector.detectTells(text);
+
+    // build highlighted text, skipping overlaps (first/earlier wins)
+    var html='', cur=0, used=-1;
+    for(var i=0;i<f.length;i++){
+      var x=f[i];
+      if(x.start<used) continue;          // overlaps an already-marked span
+      if(x.start<cur) continue;
+      html += esc(text.slice(cur, x.start));
+      html += '<mark class="'+x.severity+'" title="'+esc(x.label+': '+x.why)+'">'+esc(text.slice(x.start, x.end))+'</mark>';
+      cur = x.end; used = x.end;
+    }
+    html += esc(text.slice(cur));
+    out.innerHTML = html;
+
+    // summary + list
+    var shown = f.filter(function(x,idx,a){ // dedupe identical overlapping ranges
+      return a.findIndex(function(y){return y.start===x.start&&y.end===x.end;})===idx; });
+    if(shown.length===0){ sum.innerHTML='<span class="clean">No tells found. This reads clean.</span>'; list.innerHTML=''; return; }
+    sum.textContent = shown.length + (shown.length===1?' possible tell found.':' possible tells found.');
+    list.innerHTML = shown.map(function(x){
+      return '<li><span class="lab">'+esc(x.label)+'</span><span class="sev">'+x.severity+'</span>'+
+             '<div class="snip">'+esc(x.match.length>80?x.match.slice(0,80)+'…':x.match)+'</div>'+
+             '<div class="why">'+esc(x.why)+'</div>'+
+             '<div class="fix">→ '+esc(x.suggestion)+'</div></li>';
+    }).join('');
+  }
+
+  var t;
+  inp.addEventListener('input', function(){ clearTimeout(t); t=setTimeout(function(){render(inp.value);},120); });
+  render('');
+})();
+</script>
+</body>
+</html>

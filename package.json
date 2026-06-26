@@ -1,0 +1,12 @@
+{
+  "name": "slopspotter",
+  "version": "0.1.0",
+  "description": "Find the AI tells in your writing. Flags machine-writing phrases and rhythms, fully offline, no deps.",
+  "bin": { "slopspotter": "cli.js" },
+  "main": "detector.js",
+  "files": ["cli.js", "detector.js", "index.html", "README.md"],
+  "scripts": { "test": "node test.js" },
+  "keywords": ["ai", "writing", "editing", "ai-detection", "prose", "style", "cli", "offline"],
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": { "node": ">=14" }
+}
